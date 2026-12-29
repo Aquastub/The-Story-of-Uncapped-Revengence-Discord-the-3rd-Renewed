@@ -30,8 +30,6 @@
 #include "../STAR/smkg-defs.h"
 #include "../STAR/ss_main.h" // STAR_CONS_Printf() //
 
-INT32 DISCORD_RequestSFX = sfx_kc5d;
-
 #ifdef HAVE_DISCORDSUPPORT
 
 struct discordInfo_s discordInfo;
