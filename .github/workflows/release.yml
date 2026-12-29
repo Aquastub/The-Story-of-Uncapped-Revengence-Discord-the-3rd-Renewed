@@ -1,0 +1,165 @@
+name: TSoURDt3rd Release
+
+on:
+  push:
+    tags:
+      - 'TSOURDT3RDV*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    name: Build Linux x86_64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsdl2-dev libsdl2-mixer-dev libpng-dev libcurl4-openssl-dev libgme-dev libminiupnpc-dev libopenmpt-dev
+      - name: Build
+        run: make -C src --keep-going -j"$(nproc)" LINUX64=1
+      - name: Assemble package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p package/TSoURDt3rd-Linux-x86_64
+          find bin -maxdepth 1 -type f -executable -exec cp {} package/TSoURDt3rd-Linux-x86_64/ \;
+          test -n "$(find package/TSoURDt3rd-Linux-x86_64 -maxdepth 1 -type f -print -quit)"
+          cp README.md LICENSE package/TSoURDt3rd-Linux-x86_64/
+          cp -R assets package/TSoURDt3rd-Linux-x86_64/project-assets
+          if [ -d release-assets ]; then cp release-assets/*.pk3 package/TSoURDt3rd-Linux-x86_64/ 2>/dev/null || true; fi
+          cat > package/TSoURDt3rd-Linux-x86_64/DEPENDENCIES.txt <<'EOF'
+          Runtime libraries expected on Linux:
+          SDL2, SDL2_mixer, libpng, libcurl, libgme, miniupnpc, libopenmpt.
+          Install the matching packages from your distribution.
+          EOF
+          (cd package && zip -qr TSoURDt3rd-Linux-x86_64.zip TSoURDt3rd-Linux-x86_64)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-x86_64
+          path: package/*.zip
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows ${{ matrix.arch.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch:
+          - name: x86
+            prefix: i686-w64-mingw32
+            suffix: i686
+          - name: x86_64
+            prefix: x86_64-w64-mingw32
+            suffix: x86-64
+    env:
+      PREFIX: ${{ matrix.arch.prefix }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-${{ matrix.arch.suffix }} g++-mingw-w64-${{ matrix.arch.suffix }} binutils-mingw-w64-${{ matrix.arch.suffix }}
+      - name: Build
+        shell: bash
+        run: |
+          if [ "${{ matrix.arch.name }}" = "x86" ]; then
+            make -C src --keep-going -j"$(nproc)" MINGW=1
+          else
+            make -C src --keep-going -j"$(nproc)" MINGW64=1
+          fi
+      - name: Assemble package
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="package/TSoURDt3rd-Windows-${{ matrix.arch.name }}"
+          mkdir -p "$out"
+          find bin -maxdepth 1 -type f -iname '*.exe' -exec cp {} "$out/" \;
+          test -n "$(find "$out" -maxdepth 1 -type f -iname '*.exe' -print -quit)"
+          # Ship the runtime DLLs for this MinGW architecture.
+          find "libs" -type f -path "*/${{ matrix.arch.prefix }}/bin/*.dll" -exec cp -n {} "$out/" \;
+          if [ "${{ matrix.arch.name }}" = "x86" ]; then
+            find libs -type f \( -path 'libs/SDL2/lib/x86/*.dll' -o -path 'libs/SDL2_mixer/lib/x86/*.dll' -o -path 'libs/libopenmpt/bin/x86/*.dll' -o -path 'libs/discord-rpc/win32-dynamic/bin/*.dll' -o -path 'libs/discord_game_sdk/x86/*.dll' -o -path 'libs/dll-binaries/i686/*.dll' \) -exec cp -n {} "$out/" \;
+          else
+            find libs -type f \( -path 'libs/SDL2/lib/x64/*.dll' -o -path 'libs/SDL2_mixer/lib/x64/*.dll' -o -path 'libs/libopenmpt/bin/x86_64/*.dll' -o -path 'libs/discord-rpc/win64-dynamic/bin/*.dll' -o -path 'libs/discord_game_sdk/x86_64/*.dll' -o -path 'libs/dll-binaries/x86_64/*.dll' \) -exec cp -n {} "$out/" \;
+          fi
+          cp README.md LICENSE "$out/"
+          cp -R assets "$out/project-assets"
+          if [ -d release-assets ]; then cp release-assets/*.pk3 "$out/" 2>/dev/null || true; fi
+          (cd package && zip -qr "TSoURDt3rd-Windows-${{ matrix.arch.name }}.zip" "TSoURDt3rd-Windows-${{ matrix.arch.name }}")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-${{ matrix.arch.name }}
+          path: package/*.zip
+          if-no-files-found: error
+
+  build-macos:
+    name: Build macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: brew install sdl2 sdl2_mixer game-music-emu miniupnpc libopenmpt cmake ninja
+      - name: Configure and build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+      - name: Assemble package
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="package/TSoURDt3rd-macOS"
+          mkdir -p "$out"
+          find build/bin -maxdepth 1 -type f -perm -111 -exec cp {} "$out/" \;
+          test -n "$(find "$out" -maxdepth 1 -type f -print -quit)"
+          cp README.md LICENSE "$out/"
+          cp -R assets "$out/project-assets"
+          if [ -d release-assets ]; then cp release-assets/*.pk3 "$out/" 2>/dev/null || true; fi
+          cat > "$out/DEPENDENCIES.txt" <<'EOF'
+          Runtime libraries expected on macOS:
+          SDL2, SDL2_mixer, game-music-emu, miniupnpc, libopenmpt.
+          Install the matching libraries with Homebrew.
+          EOF
+          (cd package && zip -qr TSoURDt3rd-macOS.zip TSoURDt3rd-macOS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: package/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build-linux, build-windows, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-files
+          merge-multiple: true
+      - name: Verify required game data is present
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(srb2.pk3 characters.pk3 zones.pk3 tsourdt3rd.pk3)
+          for archive in release-files/*.zip; do
+            echo "Checking $archive"
+            listing="$(unzip -Z1 "$archive")"
+            for file in "${required[@]}"; do
+              if ! grep -Eiq "(^|/)${file}$" <<< "$listing"; then
+                echo "::error::${file} is missing from $archive. Add the required game data files to release-assets/ on the tagged commit."
+                exit 1
+              fi
+            done
+          done
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: TSoURDt3rd ${{ github.ref_name }}
+          generate_release_notes: true
+          files: release-files/*.zip
