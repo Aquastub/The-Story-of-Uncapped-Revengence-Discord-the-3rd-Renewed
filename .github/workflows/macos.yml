@@ -4,9 +4,9 @@ name: macOS
 
 on:
   push:
-    branches: [ "next", "master", "ci" ]
+    branches: [ "next", "master", "ci", "main-v5" ]
   pull_request:
-    branches: [ "next", "master" ]
+    branches: [ "next", "master", "main-v5" ]
 
 jobs:
   build:
