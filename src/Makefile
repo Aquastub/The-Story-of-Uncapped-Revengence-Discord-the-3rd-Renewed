@@ -247,8 +247,11 @@ ifdef STATIC
 libs+=-static
 endif
 
+# GCC only supports this flag on x86 targets.
+ifneq (,$(filter x86_64% i386% i486% i586% i686%,$(shell $(CC) -dumpmachine 2>/dev/null)))
 ifneq (,$(filter $(CC) $(CXX),gcc g++))
 opts+=-mno-ms-bitfields
+endif
 endif
 
 # build with profiling information
