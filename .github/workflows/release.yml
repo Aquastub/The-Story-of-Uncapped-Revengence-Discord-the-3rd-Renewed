@@ -30,7 +30,7 @@ jobs:
           test -n "$(find "$out" -maxdepth 1 -type f -executable -print -quit)"
           cp README.md LICENSE "$out/"
           cp -R release-assets/. "$out/"
-          find "$out" -type f \\( -iname 'srb2.pk3' -o -iname 'characters.pk3' -o -iname 'zones.pk3' -o -iname 'patch.pk3' -o -iname 'music.pk3' -o -iname 'models.dat' \\) -delete
+          find "$out" -type f \( -iname 'srb2.pk3' -o -iname 'characters.pk3' -o -iname 'zones.pk3' -o -iname 'patch.pk3' -o -iname 'music.pk3' -o -iname 'models.dat' \) -delete
           for file in tsourdt3rd.pk3; do test -f "$out/$file" || { echo "::error::Missing release-assets/$file"; exit 1; }; done
           cat > "$out/DEPENDENCIES.txt" <<'EOF'
           Linux runtime dependencies (install using your distribution's package manager):
@@ -105,7 +105,7 @@ jobs:
           done
           cp README.md LICENSE "$out/"
           cp -R release-assets/. "$out/"
-          find "$out" -type f \\( -iname 'srb2.pk3' -o -iname 'characters.pk3' -o -iname 'zones.pk3' -o -iname 'patch.pk3' -o -iname 'music.pk3' -o -iname 'models.dat' \\) -delete
+          find "$out" -type f \( -iname 'srb2.pk3' -o -iname 'characters.pk3' -o -iname 'zones.pk3' -o -iname 'patch.pk3' -o -iname 'music.pk3' -o -iname 'models.dat' \) -delete
           for file in tsourdt3rd.pk3; do test -f "$out/$file" || { echo "::error::Missing release-assets/$file"; exit 1; }; done
           (cd package && zip -qr "TSoURDt3rd-Windows-${{ matrix.arch.name }}.zip" "TSoURDt3rd-Windows-${{ matrix.arch.name }}")
       - uses: actions/upload-artifact@v4
@@ -139,12 +139,12 @@ jobs:
           test -n "$(find "$out" -type f -perm -111 -print -quit)"
           cp README.md LICENSE "$out/"
           cp -R release-assets/. "$out/"
-          find "$out" -type f \\( -iname 'srb2.pk3' -o -iname 'characters.pk3' -o -iname 'zones.pk3' -o -iname 'patch.pk3' -o -iname 'music.pk3' -o -iname 'models.dat' \\) -delete
+          find "$out" -type f \( -iname 'srb2.pk3' -o -iname 'characters.pk3' -o -iname 'zones.pk3' -o -iname 'patch.pk3' -o -iname 'music.pk3' -o -iname 'models.dat' \) -delete
           for app in "$out"/*.app; do
             [ -d "$app" ] || continue
             mkdir -p "$app/Contents/Resources"
             cp -R release-assets/. "$app/Contents/Resources/"
-            find "$app/Contents/Resources" -type f \\( -iname 'srb2.pk3' -o -iname 'characters.pk3' -o -iname 'zones.pk3' -o -iname 'patch.pk3' -o -iname 'music.pk3' -o -iname 'models.dat' \\) -delete
+            find "$app/Contents/Resources" -type f \( -iname 'srb2.pk3' -o -iname 'characters.pk3' -o -iname 'zones.pk3' -o -iname 'patch.pk3' -o -iname 'music.pk3' -o -iname 'models.dat' \) -delete
           done
           for file in tsourdt3rd.pk3; do test -f "$out/$file" || { echo "::error::Missing release-assets/$file"; exit 1; }; done
           cat > "$out/DEPENDENCIES.txt" <<'EOF'
@@ -179,8 +179,20 @@ jobs:
           test "${#archives[@]}" -gt 0
           for archive in "${archives[@]}"; do
             listing="$(unzip -Z1 "$archive")"
-            if grep -Eiq '(^|/)srb2\.pk3$' <<< "$listing"; then
-              echo "::error::Vanilla srb2.pk3 must not be shipped in $archive"
+            if grep -Eiq '(^|/)(srb2|characters|zones|patch|music)\.pk3$|(^|/)models\.dat
+            for file in tsourdt3rd.pk3; do
+              grep -Eiq "(^|/)${file}$" <<< "$listing" || { echo "::error::${file} missing from $archive"; exit 1; }
+            done
+          done
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: TSoURDt3rd ${{ github.ref_name }}
+          generate_release_notes: true
+          files: release-files/*.zip
+ <<< "$listing"; then
+              echo "::error::Vanilla SRB2 2.2.15 data must not be shipped in $archive"
               exit 1
             fi
             for file in tsourdt3rd.pk3; do
