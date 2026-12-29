@@ -123,7 +123,7 @@ jobs:
         run: brew install sdl2 sdl2_mixer game-music-emu miniupnpc libopenmpt cmake ninja
       - name: Configure and build
         run: |
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSRB2_CONFIG_HAVE_GME=OFF -DSRB2_CONFIG_HAVE_OPENMPT=OFF
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSRB2_CONFIG_USE_GME=OFF
           cmake --build build --parallel
       - name: Assemble release package
         shell: bash
@@ -140,6 +140,12 @@ jobs:
           cp README.md LICENSE "$out/"
           cp -R release-assets/. "$out/"
           find "$out" -type f -iname 'srb2.pk3' -delete
+          for app in "$out"/*.app; do
+            [ -d "$app" ] || continue
+            mkdir -p "$app/Contents/Resources"
+            cp -R release-assets/. "$app/Contents/Resources/"
+            find "$app/Contents/Resources" -type f -iname 'srb2.pk3' -delete
+          done
           for file in characters.pk3 zones.pk3 tsourdt3rd.pk3; do test -f "$out/$file" || { echo "::error::Missing release-assets/$file"; exit 1; }; done
           cat > "$out/DEPENDENCIES.txt" <<'EOF'
           macOS runtime dependencies:
