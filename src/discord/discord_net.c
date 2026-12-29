@@ -12,6 +12,10 @@
 /// \brief Discord integration - net structures
 
 #include "discord.h"
+#include "../sounds.h"
+
+// This file is always built, including when optional Discord integrations are disabled.
+INT32 DISCORD_RequestSFX = sfx_kc5d;
 
 #include "../byteptr.h"
 #include "../g_game.h"
