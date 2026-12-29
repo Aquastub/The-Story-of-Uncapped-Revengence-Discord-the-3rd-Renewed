@@ -19,9 +19,6 @@
 #pragma interface
 #endif
 
-#include "../doomdef.h"
-#include "../command.h"
-
 #ifdef _WIN32
 #include <winsock2.h>
 #else
@@ -29,6 +26,9 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #endif
+
+#include "../doomdef.h"
+#include "../command.h"
 
 /// \brief program net id
 #define DOOMCOM_ID (INT32)0x12345678l
