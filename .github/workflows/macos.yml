@@ -10,7 +10,6 @@ on:
 
 jobs:
   build:
-    continue-on-error: true
     runs-on: macos-latest
 
     steps:
