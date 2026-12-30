@@ -8,42 +8,33 @@ on:
 permissions:
   contents: write
 
-env:
-  TSOURDT3RD_ASSETS_REPO: https://git.do.srb2.org/s-arbys-2/tsourdt3rd-assets.git
-
 jobs:
   build-linux:
     name: Build Linux x86_64
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download TSoURDt3rd PK3 assets from SRB2 GitLab
+      - name: Download game assets from SRB2 GitLab
         shell: bash
         run: |
           set -euo pipefail
-          git clone --depth 1 "$TSOURDT3RD_ASSETS_REPO" /tmp/tsourdt3rd-assets
+          git clone --depth 1 https://git.do.srb2.org/StarManiaKG/tsourdt3rd-assets.git "$RUNNER_TEMP/tsourdt3rd-assets"
           mkdir -p release-assets
-          find /tmp/tsourdt3rd-assets -type f -iname '*.pk3' -print0 |
-            while IFS= read -r -d '' file; do
-              name="$(basename "$file")"
-              case "${name,,}" in
-                srb2.pk3|characters.pk3|zones.pk3|patch.pk3|music.pk3) continue ;;
-              esac
-              cp "$file" "release-assets/$name"
-            done
-          test -f release-assets/tsourdt3rd.pk3 || { echo "::error::tsourdt3rd.pk3 was not found in the GitLab assets project"; exit 1; }
-          echo "Downloaded project PK3 files:"
-          find release-assets -maxdepth 1 -type f -iname '*.pk3' -printf '%f\n' | sort
-      - name: Download TSoURDt3rd game assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --location --retry 3 --retry-all-errors "https://git.do.srb2.org/StarManiaKG/tsourdt3rd-assets/-/archive/main/tsourdt3rd-assets-main.zip?ref_type=heads" -o "$RUNNER_TEMP/tsourdt3rd-assets.zip"
-          mkdir -p "$RUNNER_TEMP/tsourdt3rd-assets"
-          unzip -q "$RUNNER_TEMP/tsourdt3rd-assets.zip" -d "$RUNNER_TEMP/tsourdt3rd-assets"
-          asset_dir="$(find "$RUNNER_TEMP/tsourdt3rd-assets" -mindepth 1 -maxdepth 1 -type d -print -quit)"
-          test -n "$asset_dir"
-          echo "TSOURDT3RD_ASSET_DIR=$asset_dir" >> "$GITHUB_ENV"
+          while IFS= read -r -d '' file; do
+            name="${file##*/}"
+            case "${name,,}" in
+              srb2.pk3|characters.pk3|zones.pk3|patch.pk3|music.pk3|models.dat) continue ;;
+            esac
+            rel="${file#"$RUNNER_TEMP/tsourdt3rd-assets/"}"
+            mkdir -p "release-assets/$(dirname "$rel")"
+            cp "$file" "release-assets/$rel"
+          done < <(find "$RUNNER_TEMP/tsourdt3rd-assets" -type f \( -iname '*.pk3' -o -iname '*.wad' \) -print0)
+          test -n "$(find release-assets -type f \( -iname '*.pk3' -o -iname '*.wad' \) -print -quit)" || {
+            echo "::error::No PK3/WAD game assets found in StarManiaKG/tsourdt3rd-assets"
+            exit 1
+          }
+          echo "Downloaded game assets:"
+          find release-assets -type f | sort
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -59,11 +50,7 @@ jobs:
           find bin -maxdepth 1 -type f -executable ! -name '*.debug' -exec cp {} "$out/" \;
           test -n "$(find "$out" -maxdepth 1 -type f -executable -print -quit)"
           cp README.md LICENSE "$out/"
-          cp release-assets/*.pk3 "$out/"
-          cat > "$out/DEPENDENCIES.txt" <<'EOF'
-          Runtime dependencies: SDL2, SDL2_mixer, libpng, libcurl, game-music-emu, miniupnpc, and libopenmpt.
-          Vanilla SRB2 2.2.15 PK3 files are not included.
-          EOF
+          cp -a release-assets/. "$out/"
           (cd package && zip -qr TSoURDt3rd-Linux-x86_64.zip TSoURDt3rd-Linux-x86_64)
       - uses: actions/upload-artifact@v4
         with:
@@ -84,31 +71,27 @@ jobs:
             suffix: x86-64
     steps:
       - uses: actions/checkout@v4
-      - name: Download TSoURDt3rd PK3 assets from SRB2 GitLab
+      - name: Download game assets from SRB2 GitLab
         shell: bash
         run: |
           set -euo pipefail
-          git clone --depth 1 "$TSOURDT3RD_ASSETS_REPO" /tmp/tsourdt3rd-assets
+          git clone --depth 1 https://git.do.srb2.org/StarManiaKG/tsourdt3rd-assets.git "$RUNNER_TEMP/tsourdt3rd-assets"
           mkdir -p release-assets
-          find /tmp/tsourdt3rd-assets -type f -iname '*.pk3' -print0 |
-            while IFS= read -r -d '' file; do
-              name="$(basename "$file")"
-              case "${name,,}" in
-                srb2.pk3|characters.pk3|zones.pk3|patch.pk3|music.pk3) continue ;;
-              esac
-              cp "$file" "release-assets/$name"
-            done
-          test -f release-assets/tsourdt3rd.pk3 || { echo "::error::tsourdt3rd.pk3 was not found in the GitLab assets project"; exit 1; }
-      - name: Download TSoURDt3rd game assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --location --retry 3 --retry-all-errors "https://git.do.srb2.org/StarManiaKG/tsourdt3rd-assets/-/archive/main/tsourdt3rd-assets-main.zip?ref_type=heads" -o "$RUNNER_TEMP/tsourdt3rd-assets.zip"
-          mkdir -p "$RUNNER_TEMP/tsourdt3rd-assets"
-          unzip -q "$RUNNER_TEMP/tsourdt3rd-assets.zip" -d "$RUNNER_TEMP/tsourdt3rd-assets"
-          asset_dir="$(find "$RUNNER_TEMP/tsourdt3rd-assets" -mindepth 1 -maxdepth 1 -type d -print -quit)"
-          test -n "$asset_dir"
-          echo "TSOURDT3RD_ASSET_DIR=$asset_dir" >> "$GITHUB_ENV"
+          while IFS= read -r -d '' file; do
+            name="${file##*/}"
+            case "${name,,}" in
+              srb2.pk3|characters.pk3|zones.pk3|patch.pk3|music.pk3|models.dat) continue ;;
+            esac
+            rel="${file#"$RUNNER_TEMP/tsourdt3rd-assets/"}"
+            mkdir -p "release-assets/$(dirname "$rel")"
+            cp "$file" "release-assets/$rel"
+          done < <(find "$RUNNER_TEMP/tsourdt3rd-assets" -type f \( -iname '*.pk3' -o -iname '*.wad' \) -print0)
+          test -n "$(find release-assets -type f \( -iname '*.pk3' -o -iname '*.wad' \) -print -quit)" || {
+            echo "::error::No PK3/WAD game assets found in StarManiaKG/tsourdt3rd-assets"
+            exit 1
+          }
+          echo "Downloaded game assets:"
+          find release-assets -type f | sort
       - name: Install MinGW toolchain
         run: |
           sudo apt-get update
@@ -138,7 +121,7 @@ jobs:
             if [ -d "$dir" ]; then find "$dir" -maxdepth 1 -type f -iname '*.dll' -exec cp -n {} "$out/" \;; fi
           done
           cp README.md LICENSE "$out/"
-          cp release-assets/*.pk3 "$out/"
+          cp -a release-assets/. "$out/"
           (cd package && zip -qr "TSoURDt3rd-Windows-${{ matrix.arch.name }}.zip" "TSoURDt3rd-Windows-${{ matrix.arch.name }}")
       - uses: actions/upload-artifact@v4
         with:
@@ -151,31 +134,27 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download TSoURDt3rd PK3 assets from SRB2 GitLab
+      - name: Download game assets from SRB2 GitLab
         shell: bash
         run: |
           set -euo pipefail
-          git clone --depth 1 "$TSOURDT3RD_ASSETS_REPO" /tmp/tsourdt3rd-assets
+          git clone --depth 1 https://git.do.srb2.org/StarManiaKG/tsourdt3rd-assets.git "$RUNNER_TEMP/tsourdt3rd-assets"
           mkdir -p release-assets
-          find /tmp/tsourdt3rd-assets -type f -iname '*.pk3' -print0 |
-            while IFS= read -r -d '' file; do
-              name="$(basename "$file")"
-              case "${name,,}" in
-                srb2.pk3|characters.pk3|zones.pk3|patch.pk3|music.pk3) continue ;;
-              esac
-              cp "$file" "release-assets/$name"
-            done
-          test -f release-assets/tsourdt3rd.pk3 || { echo "::error::tsourdt3rd.pk3 was not found in the GitLab assets project"; exit 1; }
-      - name: Download TSoURDt3rd game assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --location --retry 3 --retry-all-errors "https://git.do.srb2.org/StarManiaKG/tsourdt3rd-assets/-/archive/main/tsourdt3rd-assets-main.zip?ref_type=heads" -o "$RUNNER_TEMP/tsourdt3rd-assets.zip"
-          mkdir -p "$RUNNER_TEMP/tsourdt3rd-assets"
-          unzip -q "$RUNNER_TEMP/tsourdt3rd-assets.zip" -d "$RUNNER_TEMP/tsourdt3rd-assets"
-          asset_dir="$(find "$RUNNER_TEMP/tsourdt3rd-assets" -mindepth 1 -maxdepth 1 -type d -print -quit)"
-          test -n "$asset_dir"
-          echo "TSOURDT3RD_ASSET_DIR=$asset_dir" >> "$GITHUB_ENV"
+          while IFS= read -r -d '' file; do
+            name="${file##*/}"
+            case "${name,,}" in
+              srb2.pk3|characters.pk3|zones.pk3|patch.pk3|music.pk3|models.dat) continue ;;
+            esac
+            rel="${file#"$RUNNER_TEMP/tsourdt3rd-assets/"}"
+            mkdir -p "release-assets/$(dirname "$rel")"
+            cp "$file" "release-assets/$rel"
+          done < <(find "$RUNNER_TEMP/tsourdt3rd-assets" -type f \( -iname '*.pk3' -o -iname '*.wad' \) -print0)
+          test -n "$(find release-assets -type f \( -iname '*.pk3' -o -iname '*.wad' \) -print -quit)" || {
+            echo "::error::No PK3/WAD game assets found in StarManiaKG/tsourdt3rd-assets"
+            exit 1
+          }
+          echo "Downloaded game assets:"
+          find release-assets -type f | sort
       - name: Install dependencies
         run: brew install sdl2 sdl2_mixer game-music-emu miniupnpc libopenmpt cmake ninja
       - name: Configure and build
@@ -195,11 +174,11 @@ jobs:
           fi
           test -n "$(find "$out" -type f -perm -111 -print -quit)"
           cp README.md LICENSE "$out/"
-          cp release-assets/*.pk3 "$out/"
+          cp -a release-assets/. "$out/"
           for app in "$out"/*.app; do
             [ -d "$app" ] || continue
             mkdir -p "$app/Contents/Resources"
-            cp release-assets/*.pk3 "$app/Contents/Resources/"
+            cp -a release-assets/. "$app/Contents/Resources/"
           done
           (cd package && zip -qr TSoURDt3rd-macOS.zip TSoURDt3rd-macOS)
       - uses: actions/upload-artifact@v4
@@ -218,7 +197,7 @@ jobs:
           pattern: release-*
           path: release-files
           merge-multiple: true
-      - name: Verify archives
+      - name: Verify archives exclude vanilla 2.2.15 data
         shell: bash
         run: |
           set -euo pipefail
@@ -231,16 +210,10 @@ jobs:
               echo "::error::Vanilla SRB2 2.2.15 data found in $archive"
               exit 1
             fi
-            grep -Eiq '\.(pk3|wad)
-          done
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: TSoURDt3rd ${{ github.ref_name }}
-          generate_release_notes: true
-          files: release-files/*.zip
- <<< "$listing" || { echo "::error::No PK3/WAD game assets found in $archive"; exit 1; }
+            grep -Eiq '\.(pk3|wad)$' <<< "$listing" || {
+              echo "::error::No game assets found in $archive"
+              exit 1
+            }
           done
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
