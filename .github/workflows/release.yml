@@ -226,6 +226,8 @@ jobs:
           asset="$RUNNER_TEMP/tsourdt3rd-assets/releases/latest/tsourdt3rd.pk3"
           test -f "$asset"
           cp "$asset" windows-files/tsourdt3rd.pk3
+          sf2_dir="$(find "$RUNNER_TEMP/tsourdt3rd-assets/releases/latest" -type d -iname sf2 -print -quit)"
+          if [ -n "$sf2_dir" ]; then cp -a "$sf2_dir" "windows-files/x86_64; 64-Bit/"; fi
           (cd windows-files && zip -qr "$GITHUB_WORKSPACE/release-files/TSoURDt3rd-Windows.zip" .)
       - name: Verify archives exclude vanilla 2.2.15 data
         shell: bash
@@ -252,5 +254,6 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: TSoURDt3rd ${{ github.ref_name }}
           generate_release_notes: true
-          files: release-files/*.7z
+          files: |
+            release-files/*.7z
             release-files/TSoURDt3rd-Windows.zip
