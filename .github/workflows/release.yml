@@ -195,65 +195,71 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish GitHub Release
+    name: Publish combined release ZIP
     needs: [build-linux, build-windows, build-macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: release-linux-*
-          path: release-files
-          merge-multiple: true
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: release-macos
-          path: release-files
-          merge-multiple: true
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: release-windows-*
-          path: windows-files
-          merge-multiple: true
+          pattern: release-*
+          path: downloaded-artifacts
+          merge-multiple: false
       - name: Install archive tools
         run: sudo apt-get update && sudo apt-get install -y 7zip zip
-      - name: Assemble combined Windows ZIP
+      - name: Assemble one combined release ZIP
         shell: bash
         run: |
           set -euo pipefail
-          test -d "windows-files/x86; 32-Bit"
-          test -d "windows-files/x86_64; 64-Bit"
+          stage="$GITHUB_WORKSPACE/combined-release"
+          mkdir -p "$stage"
+
+          # Windows architecture folders are kept at the ZIP root.
+          for arch in "x86; 32-Bit" "x86_64; 64-Bit"; do
+            src="downloaded-artifacts/release-windows-$([ "$arch" = "x86; 32-Bit" ] && echo x86 || echo x86_64)/$arch"
+            if [ ! -d "$src" ]; then
+              src="$(find downloaded-artifacts -type d -path "*/$arch" -print -quit)"
+            fi
+            test -n "$src" && test -d "$src"
+            cp -a "$src" "$stage/"
+          done
+
+          # Include Linux and macOS builds inside the same ZIP.
+          linux_archive="$(find downloaded-artifacts/release-linux-x86_64 -maxdepth 1 -type f -name '*.7z' -print -quit)"
+          mac_archive="$(find downloaded-artifacts/release-macos -maxdepth 1 -type f -name '*.7z' -print -quit)"
+          test -n "$linux_archive" && test -f "$linux_archive"
+          test -n "$mac_archive" && test -f "$mac_archive"
+          mkdir -p "$stage/Linux-x86_64" "$stage/macOS"
+          7zz x -y "$linux_archive" "-o$stage/Linux-x86_64"
+          7zz x -y "$mac_archive" "-o$stage/macOS"
+
+          # Add the game PK3 once, at the root, matching the reference layout.
           git clone --depth 1 https://git.do.srb2.org/StarManiaKG/tsourdt3rd-assets.git "$RUNNER_TEMP/tsourdt3rd-assets"
           asset="$RUNNER_TEMP/tsourdt3rd-assets/releases/latest/tsourdt3rd.pk3"
           test -f "$asset"
-          cp "$asset" windows-files/tsourdt3rd.pk3
-          sf2_dir="$(find "$RUNNER_TEMP/tsourdt3rd-assets/releases/latest" -type d -iname sf2 -print -quit)"
-          if [ -n "$sf2_dir" ]; then cp -a "$sf2_dir" "windows-files/x86_64; 64-Bit/"; fi
-          (cd windows-files && zip -qr "$GITHUB_WORKSPACE/release-files/TSoURDt3rd-Windows.zip" .)
-      - name: Verify archives exclude vanilla 2.2.15 data
+          cp "$asset" "$stage/tsourdt3rd.pk3"
+
+          mkdir -p release-files
+          (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/release-files/TSoURDt3rd.zip" .)
+          unzip -l release-files/TSoURDt3rd.zip
+
+      - name: Verify combined ZIP
         shell: bash
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          archives=(release-files/*.7z)
-          test -f release-files/TSoURDt3rd-Windows.zip
-          test "${#archives[@]}" -gt 0
-          for archive in "${archives[@]}"; do
-            listing="$(7zz l -slt "$archive")"
-            if grep -Eiq '^Path = .*/?(srb2|characters|zones|patch|music)\.pk3$|^Path = .*/?models\.dat$' <<< "$listing"; then
-              echo "::error::Vanilla SRB2 2.2.15 data found in $archive"
-              exit 1
-            fi
-            grep -Eiq '^Path = .*\.(pk3|wad)$' <<< "$listing" || {
-              echo "::error::No game assets found in $archive"
-              exit 1
-            }
-          done
+          test -s release-files/TSoURDt3rd.zip
+          listing="$(unzip -Z1 release-files/TSoURDt3rd.zip)"
+          grep -Fq 'x86; 32-Bit/' <<< "$listing"
+          grep -Fq 'x86_64; 64-Bit/' <<< "$listing"
+          grep -Fxq 'tsourdt3rd.pk3' <<< "$listing"
+          if grep -Eiq '(^|/)(srb2|characters|zones|patch|music)\.pk3$|(^|/)models\.dat$' <<< "$listing"; then
+            echo "::error::Vanilla SRB2 2.2.15 data found in combined ZIP"
+            exit 1
+          fi
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: TSoURDt3rd ${{ github.ref_name }}
           generate_release_notes: true
-          files: |
-            release-files/*.7z
-            release-files/TSoURDt3rd-Windows.zip
+          files: release-files/TSoURDt3rd.zip
