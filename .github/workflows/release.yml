@@ -38,24 +38,25 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential zip libsdl2-dev libsdl2-mixer-dev libpng-dev libcurl4-openssl-dev libgme-dev libminiupnpc-dev libopenmpt-dev
+          sudo apt-get install -y build-essential 7zip libsdl2-dev libsdl2-mixer-dev libpng-dev libcurl4-openssl-dev libgme-dev libminiupnpc-dev libopenmpt-dev
       - name: Build
         run: make -C src -j"$(nproc)" LINUX64=1
-      - name: Package
+      - name: Package 7z archive
         shell: bash
         run: |
           set -euo pipefail
-          out="package/TSoURDt3rd-Linux-x86_64"
+          root="TSoURDt3rd-Linux-x86_64"
+          out="package/$root"
           mkdir -p "$out"
           find bin -maxdepth 1 -type f -executable ! -name '*.debug' -exec cp {} "$out/" \;
           test -n "$(find "$out" -maxdepth 1 -type f -executable -print -quit)"
           cp README.md LICENSE "$out/"
           cp -a release-assets/. "$out/"
-          (cd package && zip -qr TSoURDt3rd-Linux-x86_64.zip TSoURDt3rd-Linux-x86_64)
+          (cd package && 7zz a -t7z -mx=9 "$root.7z" "$root")
       - uses: actions/upload-artifact@v4
         with:
           name: release-linux-x86_64
-          path: package/*.zip
+          path: package/*.7z
           if-no-files-found: error
 
   build-windows:
@@ -92,10 +93,10 @@ jobs:
           }
           echo "Downloaded game assets:"
           find release-assets -type f | sort
-      - name: Install MinGW toolchain
+      - name: Install MinGW toolchain and 7-Zip
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-mingw-w64-${{ matrix.arch.suffix }} g++-mingw-w64-${{ matrix.arch.suffix }} binutils-mingw-w64-${{ matrix.arch.suffix }} zip
+          sudo apt-get install -y gcc-mingw-w64-${{ matrix.arch.suffix }} g++-mingw-w64-${{ matrix.arch.suffix }} binutils-mingw-w64-${{ matrix.arch.suffix }} 7zip
       - name: Build
         shell: bash
         run: |
@@ -104,11 +105,12 @@ jobs:
           else
             make -C src -j"$(nproc)" MINGW64=1
           fi
-      - name: Package
+      - name: Package 7z archive
         shell: bash
         run: |
           set -euo pipefail
-          out="package/TSoURDt3rd-Windows-${{ matrix.arch.name }}"
+          root="TSoURDt3rd-Windows-${{ matrix.arch.name }}"
+          out="package/$root"
           mkdir -p "$out"
           find bin -maxdepth 1 -type f -iname '*.exe' ! -iname '*.debug.exe' -exec cp {} "$out/" \;
           test -n "$(find "$out" -maxdepth 1 -type f -iname '*.exe' -print -quit)"
@@ -122,11 +124,11 @@ jobs:
           done
           cp README.md LICENSE "$out/"
           cp -a release-assets/. "$out/"
-          (cd package && zip -qr "TSoURDt3rd-Windows-${{ matrix.arch.name }}.zip" "TSoURDt3rd-Windows-${{ matrix.arch.name }}")
+          (cd package && 7zz a -t7z -mx=9 "$root.7z" "$root")
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows-${{ matrix.arch.name }}
-          path: package/*.zip
+          path: package/*.7z
           if-no-files-found: error
 
   build-macos:
@@ -156,16 +158,17 @@ jobs:
           echo "Downloaded game assets:"
           find release-assets -type f | sort
       - name: Install dependencies
-        run: brew install sdl2 sdl2_mixer game-music-emu miniupnpc libopenmpt cmake ninja
+        run: brew install sdl2 sdl2_mixer game-music-emu miniupnpc libopenmpt cmake ninja sevenzip
       - name: Configure and build
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel
-      - name: Package
+      - name: Package 7z archive
         shell: bash
         run: |
           set -euo pipefail
-          out="package/TSoURDt3rd-macOS"
+          root="TSoURDt3rd-macOS"
+          out="package/$root"
           mkdir -p "$out"
           if compgen -G "build/bin/*.app" > /dev/null; then
             cp -R build/bin/*.app "$out/"
@@ -180,11 +183,11 @@ jobs:
             mkdir -p "$app/Contents/Resources"
             cp -a release-assets/. "$app/Contents/Resources/"
           done
-          (cd package && zip -qr TSoURDt3rd-macOS.zip TSoURDt3rd-macOS)
+          (cd package && 7zz a -t7z -mx=9 "$root.7z" "$root")
       - uses: actions/upload-artifact@v4
         with:
           name: release-macos
-          path: package/*.zip
+          path: package/*.7z
           if-no-files-found: error
 
   publish:
@@ -197,20 +200,22 @@ jobs:
           pattern: release-*
           path: release-files
           merge-multiple: true
+      - name: Install 7-Zip
+        run: sudo apt-get update && sudo apt-get install -y 7zip
       - name: Verify archives exclude vanilla 2.2.15 data
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(release-files/*.zip)
+          archives=(release-files/*.7z)
           test "${#archives[@]}" -gt 0
           for archive in "${archives[@]}"; do
-            listing="$(unzip -Z1 "$archive")"
-            if grep -Eiq '(^|/)(srb2|characters|zones|patch|music)\.pk3$|(^|/)models\.dat$' <<< "$listing"; then
+            listing="$(7zz l -slt "$archive")"
+            if grep -Eiq '^Path = .*/?(srb2|characters|zones|patch|music)\.pk3$|^Path = .*/?models\.dat$' <<< "$listing"; then
               echo "::error::Vanilla SRB2 2.2.15 data found in $archive"
               exit 1
             fi
-            grep -Eiq '\.(pk3|wad)$' <<< "$listing" || {
+            grep -Eiq '^Path = .*\.(pk3|wad)$' <<< "$listing" || {
               echo "::error::No game assets found in $archive"
               exit 1
             }
@@ -221,4 +226,4 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: TSoURDt3rd ${{ github.ref_name }}
           generate_release_notes: true
-          files: release-files/*.zip
+          files: release-files/*.7z
