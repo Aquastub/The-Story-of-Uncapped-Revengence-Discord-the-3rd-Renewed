@@ -1,19 +1,11 @@
-# TSoURDt3rd release game data
+# Release game assets
 
-Place the project's own game data in this directory before creating a release tag beginning with `TSOURDT3RDV`.
+The release workflow downloads the game assets automatically from:
 
-Required project file:
+https://git.do.srb2.org/StarManiaKG/tsourdt3rd-assets
 
-- `tsourdt3rd.pk3`
+No manual upload to this folder is required.
 
-Optional project-specific files are included automatically when present, for example:
+For each tag beginning with `TSOURDT3RDV`, the workflow clones the GitLab project's `main` branch, copies its PK3 and WAD files into each platform package, and excludes the vanilla SRB2 2.2.15 data files (`srb2.pk3`, `characters.pk3`, `zones.pk3`, `patch.pk3`, `music.pk3`, and `models.dat`).
 
-- `tsourdt3rd_music.pk3`
-- `jukebox.pk3`
-- other custom PK3/WAD files and custom model/resource folders
-
-**Do not put vanilla SRB2 2.2.15 files here.** The release workflow deliberately excludes the vanilla files `srb2.pk3`, `characters.pk3`, `zones.pk3`, `patch.pk3`, `music.pk3`, and `models.dat`. Players must obtain the matching vanilla 2.2.15 game data separately.
-
-The workflow builds Windows (32-bit and 64-bit), Linux x86_64, and macOS packages, includes the project-specific files from this directory, and publishes a GitHub Release when a matching tag is pushed.
-
-Only add files that you are authorized to redistribute.
+Players must obtain the matching vanilla SRB2 2.2.15 files separately.
