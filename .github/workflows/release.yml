@@ -2,8 +2,11 @@ name: TSoURDt3rd Release
 
 on:
   push:
+    branches: [ "next", "master", "ci", "main-v5" ]
     tags:
       - 'TSOURDT3RDV*'
+  pull_request:
+    branches: [ "next", "master", "main-v5" ]
 
 permissions:
   contents: write
@@ -52,7 +55,7 @@ jobs:
           test -n "$(find "$out" -maxdepth 1 -type f -executable -print -quit)"
           cp README.md LICENSE "$out/"
           cp -a release-assets/. "$out/"
-          (cd package && 7zz a -t7z -mx=9 "$root.7z" "$root")
+          (cd "$out" && 7zz a -t7z -mx=9 "$GITHUB_WORKSPACE/package/$root.7z" .)
       - uses: actions/upload-artifact@v4
         with:
           name: release-linux-x86_64
@@ -187,7 +190,7 @@ jobs:
             mkdir -p "$app/Contents/Resources"
             cp -a release-assets/. "$app/Contents/Resources/"
           done
-          (cd package && 7zz a -t7z -mx=9 "$root.7z" "$root")
+          (cd "$out" && 7zz a -t7z -mx=9 "$GITHUB_WORKSPACE/package/$root.7z" .)
       - uses: actions/upload-artifact@v4
         with:
           name: release-macos
@@ -195,6 +198,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    if: startsWith(github.ref, 'refs/tags/TSOURDT3RDV')
     name: Publish combined release ZIP
     needs: [build-linux, build-windows, build-macos]
     runs-on: ubuntu-latest
