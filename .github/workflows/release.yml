@@ -105,30 +105,34 @@ jobs:
           else
             make -C src -j"$(nproc)" MINGW64=1
           fi
-      - name: Package 7z archive
+      - name: Stage Windows architecture folder
         shell: bash
         run: |
           set -euo pipefail
-          root="TSoURDt3rd-Windows-${{ matrix.arch.name }}"
-          out="package/$root"
-          mkdir -p "$out"
-          find bin -maxdepth 1 -type f -iname '*.exe' ! -iname '*.debug.exe' -exec cp {} "$out/" \;
-          test -n "$(find "$out" -maxdepth 1 -type f -iname '*.exe' -print -quit)"
           if [ "${{ matrix.arch.name }}" = "x86" ]; then
+            root="x86; 32-Bit"
+            exe="srb2tsourdt3rd_win32.exe"
             dll_dirs=(libs/SDL2/lib/x86 libs/SDL2_mixer/lib/x86 libs/SDLMixerX/i686-w64-mingw32/bin libs/discord-rpc/win32-dynamic/bin libs/discord_game_sdk/x86 libs/dll-binaries/i686 libs/curl/lib32 libs/libopenmpt/bin/x86)
           else
+            root="x86_64; 64-Bit"
+            exe="srb2tsourdt3rd_win64.exe"
             dll_dirs=(libs/SDL2/lib/x64 libs/SDL2_mixer/lib/x64 libs/SDLMixerX/x86_64-w64-mingw32/bin libs/discord-rpc/win64-dynamic/bin libs/discord_game_sdk/x86_64 libs/dll-binaries/x86_64 libs/curl/lib64 libs/libopenmpt/bin/x86_64)
           fi
+          out="package/$root"
+          mkdir -p "$out"
+          binary="$(find bin -maxdepth 1 -type f -iname '*.exe' ! -iname '*.debug.exe' -print -quit)"
+          test -n "$binary"
+          cp "$binary" "$out/$exe"
           for dir in "${dll_dirs[@]}"; do
-            if [ -d "$dir" ]; then find "$dir" -maxdepth 1 -type f -iname '*.dll' -exec cp -n {} "$out/" \;; fi
+            if [ -d "$dir" ]; then find "$dir" -maxdepth 1 -type f -iname '*.dll' -exec cp -n {} "$out/" \\;; fi
           done
+          if [ -d sf2 ]; then cp -a sf2 "$out/"; fi
+          if [ -d libs/sf2 ]; then cp -a libs/sf2 "$out/"; fi
           cp README.md LICENSE "$out/"
-          cp -a release-assets/. "$out/"
-          (cd package && 7zz a -t7z -mx=9 "$root.7z" "$root")
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows-${{ matrix.arch.name }}
-          path: package/*.7z
+          path: package/
           if-no-files-found: error
 
   build-macos:
@@ -197,17 +201,39 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: release-*
+          pattern: release-linux-*
           path: release-files
           merge-multiple: true
-      - name: Install 7-Zip
-        run: sudo apt-get update && sudo apt-get install -y 7zip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-macos
+          path: release-files
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-windows-*
+          path: windows-files
+          merge-multiple: true
+      - name: Install archive tools
+        run: sudo apt-get update && sudo apt-get install -y 7zip zip
+      - name: Assemble combined Windows ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "windows-files/x86; 32-Bit"
+          test -d "windows-files/x86_64; 64-Bit"
+          git clone --depth 1 https://git.do.srb2.org/StarManiaKG/tsourdt3rd-assets.git "$RUNNER_TEMP/tsourdt3rd-assets"
+          asset="$RUNNER_TEMP/tsourdt3rd-assets/releases/latest/tsourdt3rd.pk3"
+          test -f "$asset"
+          cp "$asset" windows-files/tsourdt3rd.pk3
+          (cd windows-files && zip -qr "$GITHUB_WORKSPACE/release-files/TSoURDt3rd-Windows.zip" .)
       - name: Verify archives exclude vanilla 2.2.15 data
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
           archives=(release-files/*.7z)
+          test -f release-files/TSoURDt3rd-Windows.zip
           test "${#archives[@]}" -gt 0
           for archive in "${archives[@]}"; do
             listing="$(7zz l -slt "$archive")"
@@ -227,3 +253,4 @@ jobs:
           name: TSoURDt3rd ${{ github.ref_name }}
           generate_release_notes: true
           files: release-files/*.7z
+            release-files/TSoURDt3rd-Windows.zip
