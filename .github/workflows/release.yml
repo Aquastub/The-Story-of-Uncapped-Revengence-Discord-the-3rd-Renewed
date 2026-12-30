@@ -8,19 +8,39 @@ on:
 permissions:
   contents: write
 
+env:
+  TSOURDT3RD_ASSETS_REPO: https://git.do.srb2.org/s-arbys-2/tsourdt3rd-assets.git
+
 jobs:
   build-linux:
     name: Build Linux x86_64
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download TSoURDt3rd PK3 assets from SRB2 GitLab
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 "$TSOURDT3RD_ASSETS_REPO" /tmp/tsourdt3rd-assets
+          mkdir -p release-assets
+          find /tmp/tsourdt3rd-assets -type f -iname '*.pk3' -print0 |
+            while IFS= read -r -d '' file; do
+              name="$(basename "$file")"
+              case "${name,,}" in
+                srb2.pk3|characters.pk3|zones.pk3|patch.pk3|music.pk3) continue ;;
+              esac
+              cp "$file" "release-assets/$name"
+            done
+          test -f release-assets/tsourdt3rd.pk3 || { echo "::error::tsourdt3rd.pk3 was not found in the GitLab assets project"; exit 1; }
+          echo "Downloaded project PK3 files:"
+          find release-assets -maxdepth 1 -type f -iname '*.pk3' -printf '%f\n' | sort
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential zip libsdl2-dev libsdl2-mixer-dev libpng-dev libcurl4-openssl-dev libgme-dev libminiupnpc-dev libopenmpt-dev
       - name: Build
         run: make -C src -j"$(nproc)" LINUX64=1
-      - name: Assemble release package
+      - name: Package
         shell: bash
         run: |
           set -euo pipefail
@@ -29,13 +49,10 @@ jobs:
           find bin -maxdepth 1 -type f -executable ! -name '*.debug' -exec cp {} "$out/" \;
           test -n "$(find "$out" -maxdepth 1 -type f -executable -print -quit)"
           cp README.md LICENSE "$out/"
-          cp -R release-assets/. "$out/"
-          find "$out" -type f \( -iname 'srb2.pk3' -o -iname 'characters.pk3' -o -iname 'zones.pk3' -o -iname 'patch.pk3' -o -iname 'music.pk3' -o -iname 'models.dat' \) -delete
-          for file in tsourdt3rd.pk3; do test -f "$out/$file" || { echo "::error::Missing release-assets/$file"; exit 1; }; done
+          cp release-assets/*.pk3 "$out/"
           cat > "$out/DEPENDENCIES.txt" <<'EOF'
-          Linux runtime dependencies (install using your distribution's package manager):
-          SDL2, SDL2_mixer, libpng, libcurl, game-music-emu, miniupnpc, and libopenmpt.
-          The vanilla SRB2 2.2.15 srb2.pk3 is intentionally not included.
+          Runtime dependencies: SDL2, SDL2_mixer, libpng, libcurl, game-music-emu, miniupnpc, and libopenmpt.
+          Vanilla SRB2 2.2.15 PK3 files are not included.
           EOF
           (cd package && zip -qr TSoURDt3rd-Linux-x86_64.zip TSoURDt3rd-Linux-x86_64)
       - uses: actions/upload-artifact@v4
@@ -52,15 +69,26 @@ jobs:
       matrix:
         arch:
           - name: x86
-            prefix: i686-w64-mingw32
             suffix: i686
           - name: x86_64
-            prefix: x86_64-w64-mingw32
             suffix: x86-64
-    env:
-      PREFIX: ${{ matrix.arch.prefix }}
     steps:
       - uses: actions/checkout@v4
+      - name: Download TSoURDt3rd PK3 assets from SRB2 GitLab
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 "$TSOURDT3RD_ASSETS_REPO" /tmp/tsourdt3rd-assets
+          mkdir -p release-assets
+          find /tmp/tsourdt3rd-assets -type f -iname '*.pk3' -print0 |
+            while IFS= read -r -d '' file; do
+              name="$(basename "$file")"
+              case "${name,,}" in
+                srb2.pk3|characters.pk3|zones.pk3|patch.pk3|music.pk3) continue ;;
+              esac
+              cp "$file" "release-assets/$name"
+            done
+          test -f release-assets/tsourdt3rd.pk3 || { echo "::error::tsourdt3rd.pk3 was not found in the GitLab assets project"; exit 1; }
       - name: Install MinGW toolchain
         run: |
           sudo apt-get update
@@ -73,7 +101,7 @@ jobs:
           else
             make -C src -j"$(nproc)" MINGW64=1
           fi
-      - name: Assemble release package
+      - name: Package
         shell: bash
         run: |
           set -euo pipefail
@@ -82,31 +110,15 @@ jobs:
           find bin -maxdepth 1 -type f -iname '*.exe' ! -iname '*.debug.exe' -exec cp {} "$out/" \;
           test -n "$(find "$out" -maxdepth 1 -type f -iname '*.exe' -print -quit)"
           if [ "${{ matrix.arch.name }}" = "x86" ]; then
-            dll_dirs=(
-              libs/SDL2/lib/x86 libs/SDL2_mixer/lib/x86
-              libs/SDLMixerX/i686-w64-mingw32/bin
-              libs/discord-rpc/win32-dynamic/bin libs/discord_game_sdk/x86
-              libs/dll-binaries/i686 libs/curl/lib32 libs/libopenmpt/bin/x86
-              libs/win-iconv/win32 libs/libav/i686-w64-mingw32/bin
-              libs/bugtrap/lib/i686 libs/drmingw/lib/win32 libs/gettext/bin32
-            )
+            dll_dirs=(libs/SDL2/lib/x86 libs/SDL2_mixer/lib/x86 libs/SDLMixerX/i686-w64-mingw32/bin libs/discord-rpc/win32-dynamic/bin libs/discord_game_sdk/x86 libs/dll-binaries/i686 libs/curl/lib32 libs/libopenmpt/bin/x86)
           else
-            dll_dirs=(
-              libs/SDL2/lib/x64 libs/SDL2_mixer/lib/x64
-              libs/SDLMixerX/x86_64-w64-mingw32/bin
-              libs/discord-rpc/win64-dynamic/bin libs/discord_game_sdk/x86_64
-              libs/dll-binaries/x86_64 libs/curl/lib64 libs/libopenmpt/bin/x86_64
-              libs/win-iconv/win64 libs/libav/x86_64-w64-mingw32/bin
-              libs/bugtrap/lib/x86_64 libs/drmingw/lib/win64 libs/gettext/bin64
-            )
+            dll_dirs=(libs/SDL2/lib/x64 libs/SDL2_mixer/lib/x64 libs/SDLMixerX/x86_64-w64-mingw32/bin libs/discord-rpc/win64-dynamic/bin libs/discord_game_sdk/x86_64 libs/dll-binaries/x86_64 libs/curl/lib64 libs/libopenmpt/bin/x86_64)
           fi
           for dir in "${dll_dirs[@]}"; do
             if [ -d "$dir" ]; then find "$dir" -maxdepth 1 -type f -iname '*.dll' -exec cp -n {} "$out/" \;; fi
           done
           cp README.md LICENSE "$out/"
-          cp -R release-assets/. "$out/"
-          find "$out" -type f \( -iname 'srb2.pk3' -o -iname 'characters.pk3' -o -iname 'zones.pk3' -o -iname 'patch.pk3' -o -iname 'music.pk3' -o -iname 'models.dat' \) -delete
-          for file in tsourdt3rd.pk3; do test -f "$out/$file" || { echo "::error::Missing release-assets/$file"; exit 1; }; done
+          cp release-assets/*.pk3 "$out/"
           (cd package && zip -qr "TSoURDt3rd-Windows-${{ matrix.arch.name }}.zip" "TSoURDt3rd-Windows-${{ matrix.arch.name }}")
       - uses: actions/upload-artifact@v4
         with:
@@ -119,13 +131,28 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download TSoURDt3rd PK3 assets from SRB2 GitLab
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 "$TSOURDT3RD_ASSETS_REPO" /tmp/tsourdt3rd-assets
+          mkdir -p release-assets
+          find /tmp/tsourdt3rd-assets -type f -iname '*.pk3' -print0 |
+            while IFS= read -r -d '' file; do
+              name="$(basename "$file")"
+              case "${name,,}" in
+                srb2.pk3|characters.pk3|zones.pk3|patch.pk3|music.pk3) continue ;;
+              esac
+              cp "$file" "release-assets/$name"
+            done
+          test -f release-assets/tsourdt3rd.pk3 || { echo "::error::tsourdt3rd.pk3 was not found in the GitLab assets project"; exit 1; }
       - name: Install dependencies
         run: brew install sdl2 sdl2_mixer game-music-emu miniupnpc libopenmpt cmake ninja
       - name: Configure and build
         run: |
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSRB2_CONFIG_USE_GME=OFF
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel
-      - name: Assemble release package
+      - name: Package
         shell: bash
         run: |
           set -euo pipefail
@@ -138,21 +165,12 @@ jobs:
           fi
           test -n "$(find "$out" -type f -perm -111 -print -quit)"
           cp README.md LICENSE "$out/"
-          cp -R release-assets/. "$out/"
-          find "$out" -type f \( -iname 'srb2.pk3' -o -iname 'characters.pk3' -o -iname 'zones.pk3' -o -iname 'patch.pk3' -o -iname 'music.pk3' -o -iname 'models.dat' \) -delete
+          cp release-assets/*.pk3 "$out/"
           for app in "$out"/*.app; do
             [ -d "$app" ] || continue
             mkdir -p "$app/Contents/Resources"
-            cp -R release-assets/. "$app/Contents/Resources/"
-            find "$app/Contents/Resources" -type f \( -iname 'srb2.pk3' -o -iname 'characters.pk3' -o -iname 'zones.pk3' -o -iname 'patch.pk3' -o -iname 'music.pk3' -o -iname 'models.dat' \) -delete
+            cp release-assets/*.pk3 "$app/Contents/Resources/"
           done
-          for file in tsourdt3rd.pk3; do test -f "$out/$file" || { echo "::error::Missing release-assets/$file"; exit 1; }; done
-          cat > "$out/DEPENDENCIES.txt" <<'EOF'
-          macOS runtime dependencies:
-          SDL2, SDL2_mixer, game-music-emu, miniupnpc, and libopenmpt.
-          Install matching libraries with Homebrew.
-          The vanilla SRB2 2.2.15 srb2.pk3 is intentionally not included.
-          EOF
           (cd package && zip -qr TSoURDt3rd-macOS.zip TSoURDt3rd-macOS)
       - uses: actions/upload-artifact@v4
         with:
@@ -170,7 +188,7 @@ jobs:
           pattern: release-*
           path: release-files
           merge-multiple: true
-      - name: Verify release archives exclude vanilla SRB2 data
+      - name: Verify archives
         shell: bash
         run: |
           set -euo pipefail
@@ -179,25 +197,11 @@ jobs:
           test "${#archives[@]}" -gt 0
           for archive in "${archives[@]}"; do
             listing="$(unzip -Z1 "$archive")"
-            if grep -Eiq '(^|/)(srb2|characters|zones|patch|music)\.pk3$|(^|/)models\.dat
-            for file in tsourdt3rd.pk3; do
-              grep -Eiq "(^|/)${file}$" <<< "$listing" || { echo "::error::${file} missing from $archive"; exit 1; }
-            done
-          done
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: TSoURDt3rd ${{ github.ref_name }}
-          generate_release_notes: true
-          files: release-files/*.zip
- <<< "$listing"; then
-              echo "::error::Vanilla SRB2 2.2.15 data must not be shipped in $archive"
+            if grep -Eiq '(^|/)(srb2|characters|zones|patch|music)\.pk3$|(^|/)models\.dat$' <<< "$listing"; then
+              echo "::error::Vanilla SRB2 2.2.15 data found in $archive"
               exit 1
             fi
-            for file in tsourdt3rd.pk3; do
-              grep -Eiq "(^|/)${file}$" <<< "$listing" || { echo "::error::${file} missing from $archive"; exit 1; }
-            done
+            grep -Eiq '(^|/)tsourdt3rd\.pk3$' <<< "$listing" || { echo "::error::tsourdt3rd.pk3 missing from $archive"; exit 1; }
           done
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
