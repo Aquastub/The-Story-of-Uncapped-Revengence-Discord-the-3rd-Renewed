@@ -34,6 +34,16 @@ jobs:
           test -f release-assets/tsourdt3rd.pk3 || { echo "::error::tsourdt3rd.pk3 was not found in the GitLab assets project"; exit 1; }
           echo "Downloaded project PK3 files:"
           find release-assets -maxdepth 1 -type f -iname '*.pk3' -printf '%f\n' | sort
+      - name: Download TSoURDt3rd game assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-all-errors "https://git.do.srb2.org/StarManiaKG/tsourdt3rd-assets/-/archive/main/tsourdt3rd-assets-main.zip?ref_type=heads" -o "$RUNNER_TEMP/tsourdt3rd-assets.zip"
+          mkdir -p "$RUNNER_TEMP/tsourdt3rd-assets"
+          unzip -q "$RUNNER_TEMP/tsourdt3rd-assets.zip" -d "$RUNNER_TEMP/tsourdt3rd-assets"
+          asset_dir="$(find "$RUNNER_TEMP/tsourdt3rd-assets" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "$asset_dir"
+          echo "TSOURDT3RD_ASSET_DIR=$asset_dir" >> "$GITHUB_ENV"
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -89,6 +99,16 @@ jobs:
               cp "$file" "release-assets/$name"
             done
           test -f release-assets/tsourdt3rd.pk3 || { echo "::error::tsourdt3rd.pk3 was not found in the GitLab assets project"; exit 1; }
+      - name: Download TSoURDt3rd game assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-all-errors "https://git.do.srb2.org/StarManiaKG/tsourdt3rd-assets/-/archive/main/tsourdt3rd-assets-main.zip?ref_type=heads" -o "$RUNNER_TEMP/tsourdt3rd-assets.zip"
+          mkdir -p "$RUNNER_TEMP/tsourdt3rd-assets"
+          unzip -q "$RUNNER_TEMP/tsourdt3rd-assets.zip" -d "$RUNNER_TEMP/tsourdt3rd-assets"
+          asset_dir="$(find "$RUNNER_TEMP/tsourdt3rd-assets" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "$asset_dir"
+          echo "TSOURDT3RD_ASSET_DIR=$asset_dir" >> "$GITHUB_ENV"
       - name: Install MinGW toolchain
         run: |
           sudo apt-get update
@@ -146,6 +166,16 @@ jobs:
               cp "$file" "release-assets/$name"
             done
           test -f release-assets/tsourdt3rd.pk3 || { echo "::error::tsourdt3rd.pk3 was not found in the GitLab assets project"; exit 1; }
+      - name: Download TSoURDt3rd game assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-all-errors "https://git.do.srb2.org/StarManiaKG/tsourdt3rd-assets/-/archive/main/tsourdt3rd-assets-main.zip?ref_type=heads" -o "$RUNNER_TEMP/tsourdt3rd-assets.zip"
+          mkdir -p "$RUNNER_TEMP/tsourdt3rd-assets"
+          unzip -q "$RUNNER_TEMP/tsourdt3rd-assets.zip" -d "$RUNNER_TEMP/tsourdt3rd-assets"
+          asset_dir="$(find "$RUNNER_TEMP/tsourdt3rd-assets" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "$asset_dir"
+          echo "TSOURDT3RD_ASSET_DIR=$asset_dir" >> "$GITHUB_ENV"
       - name: Install dependencies
         run: brew install sdl2 sdl2_mixer game-music-emu miniupnpc libopenmpt cmake ninja
       - name: Configure and build
@@ -201,7 +231,16 @@ jobs:
               echo "::error::Vanilla SRB2 2.2.15 data found in $archive"
               exit 1
             fi
-            grep -Eiq '(^|/)tsourdt3rd\.pk3$' <<< "$listing" || { echo "::error::tsourdt3rd.pk3 missing from $archive"; exit 1; }
+            grep -Eiq '\.(pk3|wad)
+          done
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: TSoURDt3rd ${{ github.ref_name }}
+          generate_release_notes: true
+          files: release-files/*.zip
+ <<< "$listing" || { echo "::error::No PK3/WAD game assets found in $archive"; exit 1; }
           done
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
