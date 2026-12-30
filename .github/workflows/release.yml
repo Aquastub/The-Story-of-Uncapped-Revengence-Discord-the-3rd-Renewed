@@ -62,6 +62,37 @@ jobs:
           path: package/*.7z
           if-no-files-found: error
 
+  build-linux-arm64:
+    name: Build Linux aarch64
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential 7zip libsdl2-mixer-dev libpng-dev libcurl4-openssl-dev libgme-dev libminiupnpc-dev libopenmpt-dev
+      - name: Build TSoURDt3rd
+        run: make -C src -j"$(nproc)" LINUX64=1
+      - name: Build AppImage
+        run: |
+          chmod +x srb2tsourdt3rd_appimage.sh
+          ./srb2tsourdt3rd_appimage.sh --noassets --skipbuild
+      - name: Stage Linux aarch64 files
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="package/aarch64; 64-Bit"
+          mkdir -p "$out"
+          find bin -maxdepth 1 -type f -executable ! -name '*.debug' -exec cp {} "$out/" \\;
+          appimage="Sonic_Robo_Blast_2_-_TSoURDt3rd_aarch64.AppImage"
+          test -f "$appimage"
+          cp "$appimage" "$out/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-aarch64
+          path: package/
+          if-no-files-found: error
+
   build-windows:
     name: Build Windows ${{ matrix.arch.name }}
     runs-on: ubuntu-latest
@@ -200,7 +231,7 @@ jobs:
   publish:
     if: startsWith(github.ref, 'refs/tags/TSOURDT3RDV')
     name: Publish combined release ZIP
-    needs: [build-linux, build-windows, build-macos]
+    needs: [build-linux, build-linux-arm64, build-windows, build-macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -236,6 +267,11 @@ jobs:
           7zz x -y "$linux_archive" "-o$stage/x86_64; 64-Bit"
           7zz x -y "$mac_archive" "-o$stage/macOS"
 
+          # Preserve the ARM64 Linux build in its own architecture folder.
+          arm_src="downloaded-artifacts/release-linux-aarch64/aarch64; 64-Bit"
+          test -d "$arm_src"
+          cp -a "$arm_src" "$stage/"
+
           # Add the game PK3 once, at the root, matching the reference layout.
           git clone --depth 1 https://git.do.srb2.org/StarManiaKG/tsourdt3rd-assets.git "$RUNNER_TEMP/tsourdt3rd-assets"
           asset="$RUNNER_TEMP/tsourdt3rd-assets/releases/latest/tsourdt3rd.pk3"
@@ -254,6 +290,7 @@ jobs:
           listing="$(unzip -Z1 release-files/TSoURDt3rd.zip)"
           grep -Fq 'x86; 32-Bit/' <<< "$listing"
           grep -Fq 'x86_64; 64-Bit/' <<< "$listing"
+          grep -Fq 'aarch64; 64-Bit/' <<< "$listing"
           grep -Fxq 'tsourdt3rd.pk3' <<< "$listing"
           if grep -Eiq '(^|/)(srb2|characters|zones|patch|music)\.pk3$|(^|/)models\.dat$' <<< "$listing"; then
             echo "::error::Vanilla SRB2 2.2.15 data found in combined ZIP"
