@@ -228,8 +228,8 @@ jobs:
           mac_archive="$(find downloaded-artifacts/release-macos -maxdepth 1 -type f -name '*.7z' -print -quit)"
           test -n "$linux_archive" && test -f "$linux_archive"
           test -n "$mac_archive" && test -f "$mac_archive"
-          mkdir -p "$stage/Linux-x86_64" "$stage/macOS"
-          7zz x -y "$linux_archive" "-o$stage/Linux-x86_64"
+          mkdir -p "$stage/x86_64; 64-Bit" "$stage/macOS"
+          7zz x -y "$linux_archive" "-o$stage/x86_64; 64-Bit"
           7zz x -y "$mac_archive" "-o$stage/macOS"
 
           # Add the game PK3 once, at the root, matching the reference layout.
