@@ -4,10 +4,12 @@ This directory is the Android Studio / Gradle application shell for TSoURDt3rd 5
 
 ## Current status
 
-- Gradle application module and Android manifest are in place.
-- The app entry point is an SDL2 activity.
-- Initial ABIs are ARM64 and ARMv7.
-- Native engine compilation, SDL2 Java runtime sources, SDL2 native libraries, and third-party native dependencies still need to be staged and wired.
+- Gradle application module, Gradle 8.9 wrapper, and Android manifest are in place.
+- The app entry point is an SDL2 activity, with the SDL2 Java runtime ported from SRB2-Mobile.
+- SDL2 native runtime libraries are staged for ARM64 and ARMv7.
+- The engine is configured as the Android `libmain.so` CMake shared-library target.
+- Android currently selects the SDL software renderer; the hardware renderer still needs a GLES-specific port.
+- Native compilation and APK packaging have not yet been verified.
 - Game data should use app-private storage or packaged assets; broad external-storage permissions are intentionally not requested.
 
 ## Build prerequisites
