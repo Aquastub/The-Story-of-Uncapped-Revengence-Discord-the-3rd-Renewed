@@ -1,6 +1,10 @@
 include(clang-tidy-default)
 
-add_executable(SRB2SDL2 MACOSX_BUNDLE WIN32
+if(ANDROID)
+	add_library(SRB2SDL2 SHARED
+else()
+	add_executable(SRB2SDL2 MACOSX_BUNDLE WIN32
+endif()
 	comptime.c
 	md5.c
 	config.h.in
@@ -207,10 +211,15 @@ if("${SRB2_CONFIG_HWRENDER}")
 	add_subdirectory(hardware)
 
 	# TEST
-	find_package(OpenGL)
-	target_link_libraries(SRB2SDL2 PRIVATE OpenGL::GL)
+	if(ANDROID)
+		target_compile_definitions(SRB2SDL2 PRIVATE -DHAVE_GLES -DHAVE_GLES2)
+		target_link_libraries(SRB2SDL2 PRIVATE GLESv2 EGL android log)
+	else()
+		find_package(OpenGL)
+		target_link_libraries(SRB2SDL2 PRIVATE OpenGL::GL)
+	endif()
 
-	if("${SRB2_CONFIG_STATIC_OPENGL}")
+	if("${SRB2_CONFIG_STATIC_OPENGL}" AND NOT ANDROID)
 		find_package(OpenGL)
 		if(${OPENGL_FOUND})
 			target_compile_definitions(SRB2SDL2 PRIVATE -DSTATIC_OPENGL)
@@ -399,6 +408,10 @@ if(${SRB2_CONFIG_DEV_BUILD})
 	target_compile_definitions(SRB2SDL2 PRIVATE -DDEVELOP)
 endif()
 target_compile_definitions(SRB2SDL2 PRIVATE -DCMAKECONFIG)
+if(ANDROID)
+	target_compile_definitions(SRB2SDL2 PRIVATE -DFORCESDLMAIN -DLOGCAT -DNOMUMBLE -DNONX86 -DNOASM)
+	set_target_properties(SRB2SDL2 PROPERTIES OUTPUT_NAME "main")
+endif()
 
 # Misc. build options from Makefiles
 if(SRB2_CONFIG_DEBUGMODE)
