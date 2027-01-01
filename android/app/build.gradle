@@ -19,5 +19,12 @@ android {
             assets.srcDirs = ['src/main/assets']
         }
     }
+    externalNativeBuild {
+        cmake {
+            path file('../../CMakeLists.txt')
+            version '3.22.1'
+        }
+    }
+
     packaging { jniLibs { useLegacyPackaging = true } }
 }
