@@ -1,11 +1,6 @@
 include(clang-tidy-default)
 
-if(ANDROID)
-	set(SRB2_EXECUTABLE_TYPE SHARED)
-else()
-	set(SRB2_EXECUTABLE_TYPE MACOSX_BUNDLE WIN32)
-endif()
-add_executable(SRB2SDL2 ${SRB2_EXECUTABLE_TYPE}
+set(SRB2_SOURCES
 	comptime.c
 	md5.c
 	config.h.in
@@ -120,6 +115,12 @@ add_executable(SRB2SDL2 ${SRB2_EXECUTABLE_TYPE}
 	lua_quaternionlib.c
 	lua_archive.c
 )
+
+if(ANDROID)
+	add_library(SRB2SDL2 SHARED ${SRB2_SOURCES})
+else()
+	add_executable(SRB2SDL2 MACOSX_BUNDLE WIN32 ${SRB2_SOURCES})
+endif()
 
 # This updates the modification time for comptime.c at the
 # end of building so when the build system is ran next time,
