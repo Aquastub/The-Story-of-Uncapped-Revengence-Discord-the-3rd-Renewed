@@ -1,10 +1,11 @@
 include(clang-tidy-default)
 
 if(ANDROID)
-	add_library(SRB2SDL2 SHARED
+	set(SRB2_EXECUTABLE_TYPE SHARED)
 else()
-	add_executable(SRB2SDL2 MACOSX_BUNDLE WIN32
+	set(SRB2_EXECUTABLE_TYPE MACOSX_BUNDLE WIN32)
 endif()
+add_executable(SRB2SDL2 ${SRB2_EXECUTABLE_TYPE}
 	comptime.c
 	md5.c
 	config.h.in
