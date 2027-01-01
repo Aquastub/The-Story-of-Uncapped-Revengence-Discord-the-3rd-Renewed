@@ -8,6 +8,7 @@ android {
     defaultConfig {
         applicationId 'org.aquastub.tsourdt3rd'
         minSdk 23
+        ndkVersion '27.2.12479018'
         targetSdk 28
         versionCode 1
         versionName '5.0.1'
