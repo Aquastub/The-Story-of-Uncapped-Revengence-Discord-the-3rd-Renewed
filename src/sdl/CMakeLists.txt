@@ -189,7 +189,11 @@ if("${CMAKE_SYSTEM_NAME}" MATCHES Darwin)
 endif()
 
 string(TOLOWER "${CMAKE_SYSTEM_NAME}" SRB2_HOST_PLATFORM)
-set_target_properties(SRB2SDL2 PROPERTIES OUTPUT_NAME "srb2tsourdt3rd_${SRB2_HOST_PLATFORM}${SRB2_SYSTEM_BITS}")
+if(ANDROID)
+	set_target_properties(SRB2SDL2 PROPERTIES OUTPUT_NAME "main")
+else()
+	set_target_properties(SRB2SDL2 PROPERTIES OUTPUT_NAME "srb2tsourdt3rd_${SRB2_HOST_PLATFORM}${SRB2_SYSTEM_BITS}")
+endif()
 
 if("${CMAKE_SYSTEM_NAME}" MATCHES Darwin)
 	find_library(CORE_FOUNDATION_LIBRARY "CoreFoundation")
