@@ -1463,6 +1463,9 @@ void I_SetPalette(RGBA_t *palette)
 		localPalette[i].r = palette[i].s.red;
 		localPalette[i].g = palette[i].s.green;
 		localPalette[i].b = palette[i].s.blue;
+		// SDL palette alpha must be opaque. Leaving this at its static
+		// zero-initialized value makes palette-to-RGBA blits transparent.
+		localPalette[i].a = SDL_ALPHA_OPAQUE;
 	}
 	//if (vidSurface) SDL_SetPaletteColors(vidSurface->format->palette, localPalette, 0, 256);
 	// Fury -- SDL2 vidSurface is a 32-bit surface buffer copied to the texture. It's not palletized, like bufSurface.
