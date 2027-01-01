@@ -92,6 +92,7 @@ option(TSOURDT3RD_CONFIG_ENABLE_DISCORDRPC "TSoURDt3rd: Enable Discord Rich Pres
 if(ANDROID)
 	set(TSOURDT3RD_CONFIG_ENABLE_DISCORDRPC OFF CACHE BOOL "Discord RPC is not available in the Android port." FORCE)
 	set(SRB2_CONFIG_USE_GME OFF CACHE BOOL "Game Music Emu is not yet integrated in the Android port." FORCE)
+	set(SRB2_CONFIG_HWRENDER OFF CACHE BOOL "Use the SDL software renderer until the GLES renderer is ported." FORCE)
 	set(SRB2_CONFIG_EXECINFO OFF CACHE BOOL "Android crash reporting uses platform logcat." FORCE)
 	set(TSOURDT3RD_CONFIG_ENABLE_DISCORDGAMESDK OFF CACHE BOOL "Discord Game SDK is not available in the Android port." FORCE)
 endif()
